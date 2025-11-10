@@ -49,6 +49,8 @@ async function getPhotos(): Promise<PhotoWithComments[]> {
         return photos;
     } catch (error) {
         if (error instanceof FirestoreError && error.code === 'permission-denied') {
+            // On the server, we throw the contextual error directly.
+            // Next.js will catch this and display it on the error overlay.
             const permissionError = new FirestorePermissionError({
                 path: photosCollection.path,
                 operation: 'list',
