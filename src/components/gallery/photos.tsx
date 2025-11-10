@@ -2,8 +2,7 @@ import PhotoGrid from '@/components/gallery/photo-grid';
 import { Images } from 'lucide-react';
 import type { Comment, PhotoWithComments } from '@/lib/types';
 import { collection, getDocs, orderBy, query, FirestoreError } from 'firebase/firestore';
-import { initializeFirebase } from '@/firebase/server-init'; // Use server-init
-import { headers } from 'next/headers';
+import { initializeFirebase } from '@/firebase/server-init';
 import { FirestorePermissionError } from '@/firebase/errors';
 
 
@@ -63,7 +62,7 @@ async function getPhotos(): Promise<PhotoWithComments[]> {
 }
 
 
-// This is now a true Server Component
+// This is a Server Component
 export default async function Photos() {
   const photos = await getPhotos();
 
