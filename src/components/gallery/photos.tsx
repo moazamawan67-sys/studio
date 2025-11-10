@@ -1,19 +1,13 @@
 import PhotoGrid from '@/components/gallery/photo-grid';
-import { getPhotosWithComments } from '@/lib/data';
 import { Images } from 'lucide-react';
-import type { Photo, Comment, PhotoWithComments } from '@/lib/types';
-import { collection, getDocs, orderBy, query, serverTimestamp } from 'firebase/firestore';
-import { getSdks } from '@/firebase';
+import type { Comment, PhotoWithComments } from '@/lib/types';
+import { collection, getDocs, orderBy, query } from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase/server-init'; // Use server-init
 import { headers } from 'next/headers';
 
 
 async function getPhotos(): Promise<PhotoWithComments[]> {
-    // This is a workaround to get the firestore instance on the server
-    const heads = headers();
-    const host = heads.get('host');
-    // Dummy request to localhost to initialize firebase
-    await fetch(`http://${host}/`, { cache: 'no-store' }).catch(() => {});
-    const firestore = getSdks().firestore;
+    const { firestore } = initializeFirebase();
     
     const photosCollection = collection(firestore, 'photos');
     const photosQuery = query(photosCollection, orderBy('createdAt', 'desc'));

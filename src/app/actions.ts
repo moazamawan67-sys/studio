@@ -2,18 +2,15 @@
 
 import { revalidatePath } from 'next/cache';
 import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
-import { getSdks } from '@/firebase';
+import { initializeFirebase } from '@/firebase/server-init'; // Use server-init
 import { generateImageTags } from '@/ai/flows/generate-image-tags';
 import type { Photo, User, Comment } from '@/lib/types';
 import { headers } from 'next/headers';
 
 async function getFirestoreInstance() {
-  // This is a workaround to get the firestore instance on the server
-  const heads = headers();
-  const host = heads.get('host');
-  // Dummy request to localhost to initialize firebase
-  await fetch(`http://${host}/`, { cache: 'no-store' }).catch(() => {});
-  return getSdks().firestore;
+  // This is no longer a workaround. This correctly initializes on the server.
+  const { firestore } = initializeFirebase();
+  return firestore;
 }
 
 export async function uploadPhotoAction(formData: FormData) {

@@ -1,15 +1,13 @@
 'use server';
 
-import type { Photo, Comment, PhotoWithComments } from './types';
-import { collection, getDocs, query, orderBy, serverTimestamp } from 'firebase/firestore';
-import { getSdks } from '@/firebase';
+import type { Comment, PhotoWithComments } from './types';
+import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase/server-init'; // Use server-init
 import { headers } from 'next/headers';
 
 async function getFirestoreInstance() {
-  const heads = headers();
-  const host = heads.get('host');
-  await fetch(`http://${host}/`, { cache: 'no-store' }).catch(() => {});
-  return getSdks().firestore;
+  const { firestore } = initializeFirebase();
+  return firestore;
 }
 
 
