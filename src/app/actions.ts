@@ -25,7 +25,7 @@ export async function uploadPhotoAction(formData: FormData) {
   }
 
   const newPhotoData: Omit<Photo, 'id' | 'createdAt'> = {
-    url: `https://picsum.photos/seed/${Date.now()}/600/400`,
+    url: fileDataUrl,
     description,
     uploaderId: user.id,
     tags,
