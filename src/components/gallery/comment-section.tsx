@@ -1,0 +1,95 @@
+'use client';
+
+import React, { useRef, useState } from 'react';
+import type { Comment, User } from '@/lib/types';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Send, Trash2 } from 'lucide-react';
+import { useAuth } from '@/context/auth-context';
+import { addCommentAction, deleteCommentAction } from '@/app/actions';
+import { useToast } from '@/hooks/use-toast';
+import { Badge } from '../ui/badge';
+import LoadingSpinner from '../ui/loading-spinner';
+
+export default function CommentSection({ photoId, comments }: { photoId: string; comments: Comment[] }) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (!user) return null;
+  
+  const handleCommentSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsSubmitting(true);
+    const formData = new FormData(event.currentTarget);
+    formData.append('user', JSON.stringify(user));
+
+    const result = await addCommentAction(formData);
+
+    if (result.success) {
+      toast({ description: result.message });
+      formRef.current?.reset();
+    } else {
+      toast({ description: result.message, variant: 'destructive' });
+    }
+    setIsSubmitting(false);
+  }
+
+  const handleCommentDelete = async (commentId: string) => {
+    const result = await deleteCommentAction(commentId, user);
+     if (result.success) {
+      toast({ description: result.message });
+    } else {
+      toast({ description: result.message, variant: 'destructive' });
+    }
+  }
+
+  return (
+    <div className="w-full p-4 border-t border-white/10">
+      {/* Comments List */}
+      <div className="max-h-48 overflow-y-auto space-y-3 pr-2 mb-4">
+        {comments.map((comment) => (
+          <div key={comment.id} className="bg-black/20 p-3 rounded-lg relative text-right">
+            <div className="flex justify-between items-start mb-1">
+                <div className="flex items-center space-x-2">
+                    <span className="text-xs text-muted-foreground">
+                        {new Date(comment.createdAt).toLocaleDateString('ur-PK', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                    {user.role === 'admin' && (
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive/70 hover:text-destructive" onClick={() => handleCommentDelete(comment.id)}>
+                            <Trash2 className="h-3 w-3" />
+                        </Button>
+                    )}
+                </div>
+                {comment.uploaderId === user.id ? (
+                    <Badge variant="default" className="text-xs">آپ</Badge>
+                ) : (
+                    <Badge variant="secondary" className="text-xs">صارف</Badge>
+                )}
+            </div>
+            <p className="text-foreground/90 text-sm">{comment.text}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Comment Form */}
+      <form ref={formRef} onSubmit={handleCommentSubmit} className="mt-4">
+        <input type="hidden" name="photoId" value={photoId} />
+        <div className="flex items-center gap-2">
+          <Button type="submit" size="icon" className="btn-primary shrink-0" disabled={isSubmitting}>
+             {isSubmitting ? <LoadingSpinner className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+          </Button>
+          <Input
+            type="text"
+            name="text"
+            placeholder="اپنا کمنٹ لکھیں..."
+            className="w-full p-2 h-auto rounded-lg bg-white/90 focus:outline-none focus:ring-2 focus:ring-primary text-right text-base text-black"
+            required
+            disabled={isSubmitting}
+          />
+        </div>
+      </form>
+    </div>
+  );
+}
