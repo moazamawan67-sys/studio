@@ -2,10 +2,8 @@ import { getPhotosWithComments } from '@/lib/data';
 import type { User } from '@/lib/types';
 import { Images } from 'lucide-react';
 import PhotoCard from './photo-card';
-import LoadingSpinner from '../ui/loading-spinner';
-import React, { Suspense } from 'react';
 
-async function Photos() {
+export default async function PhotoGrid({ user }: { user: User }) {
   const photos = await getPhotosWithComments();
 
   if (photos.length === 0) {
@@ -23,24 +21,6 @@ async function Photos() {
       {photos.map((photo) => (
         <PhotoCard key={photo.id} photo={photo} />
       ))}
-    </div>
-  );
-}
-
-export default function PhotoGrid({ user }: { user: User }) {
-  return (
-    <Suspense fallback={<GridFallback />}>
-      {/* @ts-ignore: Async Server Component */}
-      <Photos />
-    </Suspense>
-  );
-}
-
-function GridFallback() {
-  return (
-    <div className="text-center py-12">
-      <LoadingSpinner className="mx-auto mb-4" />
-      <p className="text-white text-lg">تصاویر لوڈ ہو رہی ہیں...</p>
     </div>
   );
 }

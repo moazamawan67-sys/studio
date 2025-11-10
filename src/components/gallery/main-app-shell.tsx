@@ -1,11 +1,21 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import type { User } from '@/lib/types';
 import Header from '@/components/gallery/header';
 import UploadForm from '@/components/gallery/upload-form';
 import PhotoGrid from '@/components/gallery/photo-grid';
 import { Images } from 'lucide-react';
+import LoadingSpinner from '../ui/loading-spinner';
+
+function GridFallback() {
+  return (
+    <div className="text-center py-12">
+      <LoadingSpinner className="mx-auto mb-4" />
+      <p className="text-white text-lg">تصاویر لوڈ ہو رہی ہیں...</p>
+    </div>
+  );
+}
 
 // This component acts as a wrapper for the main application view.
 // Since it's a client component, it can contain other client components that use hooks.
@@ -26,7 +36,10 @@ export default function MainAppShell({ user }: { user: User }) {
               <Images className="ml-3" />
               سب کی شیئر کردہ تصاویر
             </h2>
-            <PhotoGrid user={user} />
+            <Suspense fallback={<GridFallback />}>
+              {/* @ts-ignore: Async Server Component */}
+              <PhotoGrid user={user} />
+            </Suspense>
           </div>
         </section>
       </div>
