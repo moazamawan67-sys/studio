@@ -21,7 +21,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUser } from '@/firebase';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, orderBy, query, type Comment as CommentType } from 'firebase/firestore';
+import { collection, orderBy, query, type Comment as CommentType, type Timestamp } from 'firebase/firestore';
+
+
+function formatDate(timestamp: Timestamp | string | Date): string {
+    if (!timestamp) return '...';
+    if (typeof timestamp === 'string') {
+        return new Date(timestamp).toLocaleDateString('ur-PK');
+    }
+    if ('toDate' in timestamp) {
+        return timestamp.toDate().toLocaleDateString('ur-PK');
+    }
+    return new Date(timestamp).toLocaleDateString('ur-PK');
+}
 
 
 export default function PhotoCard({ photo: initialPhoto }: { photo: PhotoWithComments }) {
@@ -97,7 +109,7 @@ export default function PhotoCard({ photo: initialPhoto }: { photo: PhotoWithCom
             </div>
             <div className="flex items-center gap-1">
               <Clock className="h-4 w-4" />
-              <span>{new Date(photo.createdAt).toLocaleDateString('ur-PK')}</span>
+              <span>{formatDate(photo.createdAt as any)}</span>
             </div>
           </div>
           

@@ -10,8 +10,21 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '../ui/badge';
 import LoadingSpinner from '../ui/loading-spinner';
 import { useUser } from '@/firebase';
+import type { Timestamp } from 'firebase/firestore';
 
 type CommentWithAuthor = Comment & { authorName?: string };
+
+function formatCommentDate(timestamp: Timestamp | string | Date): string {
+    if (!timestamp) return '...';
+    const options: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+    if (typeof timestamp === 'string') {
+        return new Date(timestamp).toLocaleDateString('ur-PK', options);
+    }
+    if ('toDate' in timestamp) {
+        return timestamp.toDate().toLocaleDateString('ur-PK', options);
+    }
+    return new Date(timestamp).toLocaleDateString('ur-PK', options);
+}
 
 export default function CommentSection({ photoId, comments: initialComments }: { photoId: string; comments: Comment[] }) {
   const { user } = useUser();
@@ -101,7 +114,7 @@ export default function CommentSection({ photoId, comments: initialComments }: {
             <div className="flex justify-between items-start mb-1">
                 <div className="flex items-center space-x-2">
                     <span className="text-xs text-muted-foreground">
-                        {new Date(comment.createdAt).toLocaleDateString('ur-PK', { hour: '2-digit', minute: '2-digit' })}
+                        {formatCommentDate(comment.createdAt as any)}
                     </span>
                     {comment.uploaderId === user.uid && (
                         <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive/70 hover:text-destructive" onClick={() => handleCommentDelete(comment.id)}>
