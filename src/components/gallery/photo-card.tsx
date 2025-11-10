@@ -6,7 +6,6 @@ import { Clock, MessageSquare, Trash2, User as UserIcon } from 'lucide-react';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import CommentSection from './comment-section';
-import { useAuth } from '@/context/auth-context';
 import type { PhotoWithComments } from '@/lib/types';
 import { deletePhotoAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
@@ -19,10 +18,11 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/alert-dialog";
+import { useUser } from '@/firebase';
 
 export default function PhotoCard({ photo }: { photo: PhotoWithComments }) {
-  const { user } = useAuth();
+  const { user } = useUser();
   const { toast } = useToast();
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -30,13 +30,12 @@ export default function PhotoCard({ photo }: { photo: PhotoWithComments }) {
 
   if (!user) return null;
 
-  const isOwner = photo.uploaderId === user.id;
-  const isAdmin = user.role === 'admin';
-  const canDelete = isOwner || isAdmin;
+  const isOwner = photo.uploaderId === user.uid;
+  const canDelete = isOwner; // Simplified for now, admin role can be added later
 
   const handleDelete = async () => {
     setIsDeleting(true);
-    const result = await deletePhotoAction(photo.id, user);
+    const result = await deletePhotoAction(photo.id);
     if (result.success) {
       toast({ title: "کامیابی", description: result.message });
     } else {

@@ -1,18 +1,18 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import type { Comment, User } from '@/lib/types';
+import type { Comment } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Send, Trash2 } from 'lucide-react';
-import { useAuth } from '@/context/auth-context';
 import { addCommentAction, deleteCommentAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '../ui/badge';
 import LoadingSpinner from '../ui/loading-spinner';
+import { useUser } from '@/firebase';
 
 export default function CommentSection({ photoId, comments }: { photoId: string; comments: Comment[] }) {
-  const { user } = useAuth();
+  const { user } = useUser();
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -37,7 +37,15 @@ export default function CommentSection({ photoId, comments }: { photoId: string;
   }
 
   const handleCommentDelete = async (commentId: string) => {
-    const result = await deleteCommentAction(commentId, user);
+    // In a real app, you would have more robust role management.
+    // For now, we assume only comment owner can delete.
+    const commentToDelete = comments.find(c => c.id === commentId);
+    if (commentToDelete?.uploaderId !== user.uid) {
+        toast({ description: "آپ صرف اپنے کمنٹ ڈیلیٹ کر سکتے ہیں۔", variant: "destructive" });
+        return;
+    }
+    
+    const result = await deleteCommentAction(commentId);
      if (result.success) {
       toast({ description: result.message });
     } else {
@@ -56,13 +64,13 @@ export default function CommentSection({ photoId, comments }: { photoId: string;
                     <span className="text-xs text-muted-foreground">
                         {new Date(comment.createdAt).toLocaleDateString('ur-PK', { hour: '2-digit', minute: '2-digit' })}
                     </span>
-                    {user.role === 'admin' && (
+                    {comment.uploaderId === user.uid && (
                         <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive/70 hover:text-destructive" onClick={() => handleCommentDelete(comment.id)}>
                             <Trash2 className="h-3 w-3" />
                         </Button>
                     )}
                 </div>
-                {comment.uploaderId === user.id ? (
+                {comment.uploaderId === user.uid ? (
                     <Badge variant="default" className="text-xs">آپ</Badge>
                 ) : (
                     <Badge variant="secondary" className="text-xs">صارف</Badge>

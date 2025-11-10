@@ -1,6 +1,8 @@
 export type User = {
-  id: string;
-  role: 'standard' | 'admin';
+  uid: string;
+  email?: string | null;
+  displayName?: string | null;
+  photoURL?: string | null;
 };
 
 export type Comment = {

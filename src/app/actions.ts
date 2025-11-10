@@ -1,9 +1,20 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { addPhoto, deletePhoto as dbDeletePhoto, addComment as dbAddComment, deleteComment as dbDeleteComment } from '@/lib/data';
+import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { getSdks } from '@/firebase';
 import { generateImageTags } from '@/ai/flows/generate-image-tags';
-import type { Photo, User } from '@/lib/types';
+import type { Photo, User, Comment } from '@/lib/types';
+import { headers } from 'next/headers';
+
+async function getFirestoreInstance() {
+  // This is a workaround to get the firestore instance on the server
+  const heads = headers();
+  const host = heads.get('host');
+  // Dummy request to localhost to initialize firebase
+  await fetch(`http://${host}/`, { cache: 'no-store' }).catch(() => {});
+  return getSdks().firestore;
+}
 
 export async function uploadPhotoAction(formData: FormData) {
   const description = formData.get('description') as string;
@@ -27,24 +38,23 @@ export async function uploadPhotoAction(formData: FormData) {
   const newPhotoData: Omit<Photo, 'id' | 'createdAt'> = {
     url: fileDataUrl,
     description,
-    uploaderId: user.id,
+    uploaderId: user.uid,
     tags,
   };
 
-  await addPhoto(newPhotoData);
+  const firestore = await getFirestoreInstance();
+  await addDoc(collection(firestore, 'photos'), {
+    ...newPhotoData,
+    createdAt: serverTimestamp()
+  });
+
   revalidatePath('/');
   return { success: true, message: 'تصویر کامیابی سے اپ لوڈ ہو گئی!' };
 }
 
-export async function deletePhotoAction(photoId: string, user: User) {
-  // In a real app, you'd fetch the photo to check ownership
-  // For this mock version, we assume RLS would handle it.
-  // The client-side logic already restricts showing the button.
-  // We add a role check here for backend validation.
-
-  // The owner can delete, or an admin can delete.
-  // Our mock `dbDeletePhoto` doesn't know about owners, so we just call it.
-  await dbDeletePhoto(photoId);
+export async function deletePhotoAction(photoId: string) {
+  const firestore = await getFirestoreInstance();
+  await deleteDoc(doc(firestore, 'photos', photoId));
   revalidatePath('/');
   return { success: true, message: 'تصویر کامیابی سے ڈیلیٹ ہو گئی!' };
 }
@@ -61,16 +71,21 @@ export async function addCommentAction(formData: FormData) {
   
   const user: User = JSON.parse(userPayload);
 
-  await dbAddComment({ text, photoId, uploaderId: user.id });
+  const firestore = await getFirestoreInstance();
+  await addDoc(collection(firestore, 'photos', photoId, 'comments'), {
+    text,
+    photoId,
+    uploaderId: user.uid,
+    createdAt: serverTimestamp()
+  });
+
   revalidatePath('/');
   return { success: true, message: 'کمنٹ شامل ہو گیا!' };
 }
 
-export async function deleteCommentAction(commentId: string, user: User) {
-  if (user.role !== 'admin') {
-    return { success: false, message: ' اجازت نہیں ہے۔' };
-  }
-  await dbDeleteComment(commentId);
+export async function deleteCommentAction(commentId: string, photoId: string) {
+  const firestore = await getFirestoreInstance();
+  await deleteDoc(doc(firestore, 'photos', photoId, 'comments', commentId));
   revalidatePath('/');
   return { success: true, message: 'کمنٹ ڈیلیٹ کر دیا گیا۔' };
 }
