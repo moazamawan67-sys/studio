@@ -21,7 +21,7 @@
         },
         "uploaderId": {
           "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N Photo). The id of the user who uploaded the photo."
+          "description": "Reference to User. (Relationship: User 1:N Photo) The unique identifier of the user who uploaded the image."
         },
         "createdAt": {
           "type": "string",
@@ -40,7 +40,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Comment",
       "type": "object",
-      "description": "Represents a comment on a specific photo.",
+      "description": "Represents a comment made on an image.",
       "properties": {
         "id": {
           "type": "string",
@@ -48,19 +48,19 @@
         },
         "photoId": {
           "type": "string",
-          "description": "Reference to Photo. (Relationship: Photo 1:N Comment). The id of the photo being commented on."
+          "description": "Reference to Photo. (Relationship: Photo 1:N Comment) The unique identifier of the photo being commented on."
         },
         "uploaderId": {
           "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N Comment). The id of the user who wrote the comment."
+          "description": "Reference to User. (Relationship: User 1:N Comment) The unique identifier of the user who made the comment."
         },
         "text": {
           "type": "string",
-          "description": "The text content of the comment."
+          "description": "Text content of the comment."
         },
         "createdAt": {
           "type": "string",
-          "description": "Timestamp indicating when the comment was created.",
+          "description": "Timestamp indicating when the comment was made.",
           "format": "date-time"
         }
       },
@@ -76,7 +76,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents a user of the application.",
+      "description": "Represents a user of the application.  Note: Authentication system data (e.g. passwords) is assumed to be handled externally.",
       "properties": {
         "id": {
           "type": "string",
@@ -91,8 +91,7 @@
   "auth": {
     "providers": [
       "password",
-      "anonymous",
-      "google.com"
+      "anonymous"
     ]
   },
   "firestore": {
@@ -104,24 +103,28 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profile data. This collection uses path-based ownership. The {userId} parameter matches the user's Firebase Auth UID.",
+          "description": "Collection to store user profiles.  Authentication system data (e.g. passwords) is assumed to be handled externally.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier for the user, matching their Firebase Auth UID."
+              "description": "The unique identifier for the user."
             }
           ]
         }
       },
       {
-        "path": "/photos/{photoId}",
+        "path": "/users/{userId}/photos/{photoId}",
         "definition": {
           "entityName": "Photo",
           "schema": {
             "$ref": "#/backend/entities/Photo"
           },
-          "description": "Stores photo metadata, including the uploaderId for authorization purposes (enables Authorization Independence).",
+          "description": "Collection to store photos uploaded by users. Uses path-based ownership: /users/{userId}/photos/{photoId}. Authorization Independence achieved by uploaderId field.",
           "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user who uploaded the photo."
+            },
             {
               "name": "photoId",
               "description": "The unique identifier for the photo."
@@ -130,17 +133,21 @@
         }
       },
       {
-        "path": "/photos/{photoId}/comments/{commentId}",
+        "path": "/users/{userId}/photos/{photoId}/comments/{commentId}",
         "definition": {
           "entityName": "Comment",
           "schema": {
             "$ref": "#/backend/entities/Comment"
           },
-          "description": "Stores comments associated with a specific photo. Includes denormalized 'uploaderId' for authorization independence.",
+          "description": "Collection to store comments for each photo.  Authorization Independence achieved by uploaderId field.",
           "params": [
             {
+              "name": "userId",
+              "description": "The unique identifier for the user who owns the photo."
+            },
+            {
               "name": "photoId",
-              "description": "The unique identifier for the photo the comment belongs to."
+              "description": "The unique identifier for the photo being commented on."
             },
             {
               "name": "commentId",
@@ -152,20 +159,20 @@
       {
         "path": "/roles_admin/{userId}",
         "definition": {
-          "entityName": "User",
+          "entityName": "AdminRole",
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Indicates admin status. Existence of a document signifies admin privileges.",
+          "description": "Documents in this collection indicate admin status. Existence of a document for a user ID grants admin privileges.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier for the user, matching their Firebase Auth UID."
+              "description": "The unique identifier for the user with admin privileges."
             }
           ]
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to support a photo gallery application with user authentication, image uploads, commenting, and admin privileges. It prioritizes authorization independence to ensure secure and scalable operations. Here's a breakdown:\n\n1.  **User Data:** User data is stored in a simple collection at `/users/{userId}`. This allows for easy management of user-specific information and scales well.\n\n2.  **Photo Storage:** Photos are stored in the `/photos/{photoId}` collection. Each photo document contains the `uploaderId`, `url`, and `description`. This flat structure avoids hierarchical dependencies and enables efficient querying and listing of all photos.\n\n3.  **Comments:** Comments are stored in the `/photos/{photoId}/comments/{commentId}` subcollection. Each comment includes the `uploaderId` of the user who created it. The subcollection is under the photo to make it clear what photo a comment belongs to.\n\n**Authorization Independence (Denormalization):**\n\n*   The `uploaderId` field is present in both the `/photos/{photoId}` and `/photos/{photoId}/comments/{commentId}` documents. This denormalization is crucial for authorization independence. Security rules can directly check the `request.auth.uid` against the `uploaderId` without needing to perform expensive and problematic `get()` operations to fetch parent document data.\n\n**QAPs (Rules are not Filters):**\n\n*   **Secure List Operations:** The structure supports secure `list` operations. Security rules can efficiently filter photos based on the `uploaderId` or other denormalized fields, ensuring that users only see data they are authorized to access. For example, listing all photos uploaded by a specific user is straightforward.\n*   **Segregation:** By storing public data (photos) in a separate collection and user-specific data (comments under photos) in subcollections, the structure ensures that security rules can be applied consistently across all documents in a collection. This avoids the need for complex logic to differentiate access based on document content.\n\n**Admin Role:**\n\n*   The admin role is checked via document existence in `/roles_admin/{userId}`. This is Existence over Content and is a simple, effective method.\n\nThis design ensures that authorization checks are explicit, efficient, and independent, leading to a more secure and maintainable application."
+    "reasoning": "The Firestore structure is designed to manage photos and comments with a focus on authorization independence and clear access control. It leverages path-based ownership for user-specific data (photos and comments), enabling secure and efficient rules. The structure also incorporates role-based access control, allowing admins to manage all photos and comments.\n\n**Authorization Independence:** Each `photo` and `comment` document has a `uploaderId` field which enables Authorization Independence by removing the need for `get()` calls to parent documents to check ownership. Security rules can directly check the `request.auth.uid` against the `uploaderId` field in the document.\n\n**QAPs (Rules are not Filters):**\n\n*   **List Photos:** The structure segregates `photos` by user, which could enable secure `list` operations based on the `uploaderId` field. Admins can list all photos; users can only list their own photos.\n*   **List Comments:** Comments are stored as a subcollection of photos, so listing comments is always scoped to a specific photo. This prevents the need for filtering across all comments.\n\n*   **DBAC:** No custom claims are used. Roles are determined based on the path `/roles_admin/{uid}`."
   }
 }
