@@ -22,13 +22,13 @@ export const getPhotosWithComments = async (): Promise<PhotoWithComments[]> => {
     
     const photos: PhotoWithComments[] = [];
     for (const photoDoc of photoSnap.docs) {
-        const photoData = photoDoc.data();
+        const photoData = photoDoc.data() as any;
         const photo: PhotoWithComments = {
             id: photoDoc.id,
             url: photoData.url,
             description: photoData.description,
             uploaderId: photoData.uploaderId,
-            tags: photoData.tags,
+            tags: photoData.tags || [],
             // Convert Firestore Timestamp to ISO string
             createdAt: photoData.createdAt?.toDate().toISOString() || new Date().toISOString(),
             comments: []
@@ -39,7 +39,7 @@ export const getPhotosWithComments = async (): Promise<PhotoWithComments[]> => {
         const commentSnap = await getDocs(commentsQuery);
         
         photo.comments = commentSnap.docs.map(doc => {
-            const commentData = doc.data();
+            const commentData = doc.data() as any;
             return { 
                 id: doc.id,
                 photoId: commentData.photoId,

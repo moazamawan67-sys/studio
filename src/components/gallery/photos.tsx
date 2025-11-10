@@ -1,7 +1,7 @@
 import PhotoGrid from '@/components/gallery/photo-grid';
 import { getPhotosWithComments } from '@/lib/data';
 import { Images } from 'lucide-react';
-import type { PhotoWithComments } from '@/lib/types';
+import type { Photo, Comment, PhotoWithComments } from '@/lib/types';
 import { collection, getDocs, orderBy, query, serverTimestamp } from 'firebase/firestore';
 import { getSdks } from '@/firebase';
 import { headers } from 'next/headers';
@@ -21,10 +21,15 @@ async function getPhotos(): Promise<PhotoWithComments[]> {
     
     const photos: PhotoWithComments[] = [];
     for (const photoDoc of photoSnap.docs) {
-        const photoData = photoDoc.data() as Photo;
+        const photoData = photoDoc.data() as any;
         const photo: PhotoWithComments = {
-            ...photoData,
             id: photoDoc.id,
+            url: photoData.url,
+            description: photoData.description,
+            uploaderId: photoData.uploaderId,
+            tags: photoData.tags || [],
+             // Convert Firestore Timestamp to ISO string if it exists
+            createdAt: photoData.createdAt?.toDate().toISOString() || new Date().toISOString(),
             comments: []
         };
 
@@ -32,7 +37,16 @@ async function getPhotos(): Promise<PhotoWithComments[]> {
         const commentsQuery = query(commentsCollection, orderBy('createdAt', 'asc'));
         const commentSnap = await getDocs(commentsQuery);
         
-        photo.comments = commentSnap.docs.map(doc => ({ ...doc.data(), id: doc.id } as Comment & { id: string }));
+        photo.comments = commentSnap.docs.map(doc => {
+            const commentData = doc.data() as any;
+            return {
+                id: doc.id,
+                photoId: commentData.photoId,
+                uploaderId: commentData.uploaderId,
+                text: commentData.text,
+                createdAt: commentData.createdAt?.toDate().toISOString() || new Date().toISOString()
+            } as Comment;
+        });
         photos.push(photo);
     }
     return photos;
