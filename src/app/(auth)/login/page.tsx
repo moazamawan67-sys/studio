@@ -8,6 +8,7 @@ import {
   signInWithPopup,
   updateProfile,
   signInAnonymously,
+  sendPasswordResetEmail,
 } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
@@ -17,6 +18,16 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Camera, Mail, Key, User as UserIcon, Eye, EyeOff, Ghost } from 'lucide-react';
 import LoadingSpinner from '@/components/ui/loading-spinner';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function LoginPage() {
   const { user, isUserLoading } = useUser();
@@ -31,6 +42,7 @@ export default function LoginPage() {
   const [displayName, setDisplayName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
 
 
   useEffect(() => {
@@ -61,6 +73,34 @@ export default function LoginPage() {
       }
       toast({ title: 'کامیابی', description: isSignUp ? 'اکاؤنٹ بن گیا!' : 'کامیابی سے لاگ ان ہو گئے!' });
       router.push('/');
+    } catch (error: any) {
+      toast({
+        title: 'خرابی',
+        description: error.message,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    if (!email) {
+      toast({
+        title: 'ای میل درکار ہے',
+        description: 'براہ کرم اپنا ای میل ایڈریس درج کریں۔',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setIsLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      toast({
+        title: 'ای میل بھیج دی گئی',
+        description: 'پاس ورڈ ری سیٹ کرنے کے لیے ہدایات آپ کے ای میل پر بھیج دی گئی ہیں۔',
+      });
+      setShowForgotPassword(false);
     } catch (error: any) {
       toast({
         title: 'خرابی',
@@ -167,20 +207,39 @@ export default function LoginPage() {
               required
             />
           </div>
-          <div className="relative">
-            <Key className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <Input
-              type={showPassword ? 'text' : 'password'}
-              placeholder="پاس ورڈ"
-              className="w-full p-4 h-auto rounded-lg bg-white/90 focus:outline-none focus:ring-2 focus:ring-white text-right text-base text-black pr-10 pl-10"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute left-3 top-1/2 -translate-y-1/2">
-                {showPassword ? <EyeOff className="text-gray-400"/> : <Eye className="text-gray-400"/>}
-            </button>
-          </div>
+          {!isSignUp && (
+            <div className="relative">
+              <Key className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="پاس ورڈ"
+                className="w-full p-4 h-auto rounded-lg bg-white/90 focus:outline-none focus:ring-2 focus:ring-white text-right text-base text-black pr-10 pl-10"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute left-3 top-1/2 -translate-y-1/2">
+                  {showPassword ? <EyeOff className="text-gray-400"/> : <Eye className="text-gray-400"/>}
+              </button>
+            </div>
+          )}
+           {isSignUp && (
+            <div className="relative">
+              <Key className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="پاس ورڈ"
+                className="w-full p-4 h-auto rounded-lg bg-white/90 focus:outline-none focus:ring-2 focus:ring-white text-right text-base text-black pr-10 pl-10"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute left-3 top-1/2 -translate-y-1/2">
+                  {showPassword ? <EyeOff className="text-gray-400"/> : <Eye className="text-gray-400"/>}
+              </button>
+            </div>
+          )}
+
 
           <Button type="submit" className="w-full btn-primary text-white py-4 h-auto rounded-xl text-lg font-bold mt-4" disabled={isLoading}>
             {isLoading ? <LoadingSpinner /> : (isSignUp ? 'سائن اپ کریں' : 'لاگ ان کریں')}
@@ -205,12 +264,45 @@ export default function LoginPage() {
         </div>
 
         <div className="mt-8 text-center">
-            <Button variant="link" onClick={() => setIsSignUp(!isSignUp)} className="text-white/90">
-            {isSignUp ? 'پہلے سے اکاؤنٹ ہے؟ لاگ ان کریں' : 'اکاؤنٹ نہیں ہے؟ سائن اپ کریں'}
-            </Button>
+             <Button variant="link" onClick={() => setIsSignUp(!isSignUp)} className="text-white/90">
+                {isSignUp ? 'پہلے سے اکاؤنٹ ہے؟ لاگ ان کریں' : 'اکاؤنٹ نہیں ہے؟ سائن اپ کریں'}
+             </Button>
+             {!isSignUp && (
+                 <Button variant="link" onClick={() => setShowForgotPassword(true)} className="text-white/90">
+                    پاس ورڈ بھول گئے؟
+                </Button>
+             )}
         </div>
 
       </div>
+      
+      <AlertDialog open={showForgotPassword} onOpenChange={setShowForgotPassword}>
+        <AlertDialogContent className="text-right">
+          <AlertDialogHeader>
+            <AlertDialogTitle>پاس ورڈ ری سیٹ کریں</AlertDialogTitle>
+            <AlertDialogDescription>
+              اپنا ای میل ایڈریس درج کریں، ہم آپ کو پاس ورڈ ری سیٹ کرنے کے لیے ایک لنک بھیجیں گے۔
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="relative">
+            <Mail className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Input
+              type="email"
+              placeholder="ای میل"
+              className="w-full p-4 h-auto rounded-lg bg-white/90 focus:outline-none focus:ring-2 focus:ring-white text-right text-base text-black pr-10"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+          <AlertDialogFooter className="flex-row justify-end gap-2">
+            <AlertDialogCancel>منسوخ کریں</AlertDialogCancel>
+            <AlertDialogAction onClick={handlePasswordReset} className="bg-primary hover:bg-primary/90" disabled={isLoading}>
+              {isLoading ? 'بھیجا جا رہا ہے...' : 'ری سیٹ لنک بھیجیں'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
