@@ -7,6 +7,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   updateProfile,
+  signInAnonymously,
 } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
@@ -14,7 +15,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Camera, Mail, Key, User as UserIcon, Eye, EyeOff } from 'lucide-react';
+import { Camera, Mail, Key, User as UserIcon, Eye, EyeOff, Ghost } from 'lucide-react';
 import LoadingSpinner from '@/components/ui/loading-spinner';
 
 export default function LoginPage() {
@@ -96,6 +97,30 @@ export default function LoginPage() {
       setIsLoading(false);
     }
   };
+  
+  const handleAnonymousSignIn = async () => {
+    setIsLoading(true);
+    try {
+      const result = await signInAnonymously(auth);
+      const user = result.user;
+      await setDoc(doc(firestore, 'users', user.uid), {
+          uid: user.uid,
+          displayName: 'Anonymous User',
+          createdAt: serverTimestamp(),
+        }, { merge: true });
+      toast({ title: 'کامیابی', description: 'گمنام صارف کے طور پر سائن ان کیا!' });
+      router.push('/');
+    } catch (error: any) {
+       toast({
+        title: 'خرابی',
+        description: error.message,
+        variant: 'destructive',
+      });
+    } finally {
+        setIsLoading(false);
+    }
+  };
+
 
   if (isUserLoading || user) {
     return (
@@ -168,11 +193,17 @@ export default function LoginPage() {
           <div className="flex-grow border-t border-white/30"></div>
         </div>
 
-        <Button onClick={handleGoogleSignIn} className="w-full bg-white text-black py-4 h-auto rounded-xl text-lg font-bold shadow-lg hover:bg-gray-200" disabled={isLoading}>
-          <svg className="ml-2 h-5 w-5" viewBox="0 0 24 24"><path fill="currentColor" d="M21.35,11.1H12.18V13.83H18.69C18.36,17.64 15.19,19.27 12.19,19.27C8.36,19.27 5,16.25 5,12.5C5,8.75 8.36,5.73 12.19,5.73C15.22,5.73 17.09,7.34 17.09,7.34L19.05,5.45C19.05,5.45 16.72,3.54 12.19,3.54C6.59,3.54 2,7.99 2,12.5C2,17.01 6.59,21.46 12.19,21.46C18.1,21.46 22,17.45 22,12.21C22,11.64 21.35,11.1 21.35,11.1Z"></path></svg>
-          گوگل کے ساتھ جاری رکھیں
-        </Button>
-        
+        <div className="space-y-4">
+            <Button onClick={handleGoogleSignIn} className="w-full bg-white text-black py-4 h-auto rounded-xl text-lg font-bold shadow-lg hover:bg-gray-200" disabled={isLoading}>
+            <svg className="ml-2 h-5 w-5" viewBox="0 0 24 24"><path fill="currentColor" d="M21.35,11.1H12.18V13.83H18.69C18.36,17.64 15.19,19.27 12.19,19.27C8.36,19.27 5,16.25 5,12.5C5,8.75 8.36,5.73 12.19,5.73C15.22,5.73 17.09,7.34 17.09,7.34L19.05,5.45C19.05,5.45 16.72,3.54 12.19,3.54C6.59,3.54 2,7.99 2,12.5C2,17.01 6.59,21.46 12.19,21.46C18.1,21.46 22,17.45 22,12.21C22,11.64 21.35,11.1 21.35,11.1Z"></path></svg>
+            گوگل کے ساتھ جاری رکھیں
+            </Button>
+            <Button onClick={handleAnonymousSignIn} className="w-full bg-gray-700 text-white py-4 h-auto rounded-xl text-lg font-bold shadow-lg hover:bg-gray-600" disabled={isLoading}>
+                <Ghost className="ml-2 h-5 w-5" />
+                گمنام کے طور پر جاری رکھیں
+            </Button>
+        </div>
+
         <div className="mt-8 text-center">
             <Button variant="link" onClick={() => setIsSignUp(!isSignUp)} className="text-white/90">
             {isSignUp ? 'پہلے سے اکاؤنٹ ہے؟ لاگ ان کریں' : 'اکاؤنٹ نہیں ہے؟ سائن اپ کریں'}
