@@ -1,0 +1,86 @@
+/**
+ * @file Firebase Security Rules for Photo Sharing App
+ * @core Philosophy: This ruleset enforces a strict user-ownership model for photos and comments. Each user can only manage their own data.
+ * @data Structure:
+ *   - /users/{userId}: Stores user profiles.
+ *   - /users/{userId}/photos/{photoId}: Stores photos uploaded by the user.
+ *   - /users/{userId}/photos/{photoId}/comments/{commentId}: Stores comments on photos.
+ * @key Security Decisions:
+ *   - User listing is not allowed.
+ *   - Data is nested under user IDs for ownership-based security.
+ *   - Admin role is handled server-side and is not part of the rules.
+ * @denormalization for Authorization:
+ *   - Photos are stored under /users/{userId}/photos/{photoId}, and `uploaderId` in Photo is redundant, but it may simplify queries and rule making.
+ *   - Comments are stored as subcollections under /users/{userId}/photos/{photoId}/comments/{commentId}, ensuring that a user can only access comments if they have access to the parent photo.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Prevents listing all users. Allows creating a user document with the matching userId.
+     * @path /users/{userId}
+     * @allow (create) User with ID matching auth.uid can create their own profile.
+     * @deny (create) User tries to create a profile with an ID that doesn't match their auth.uid.
+     * @deny (get, list, update, delete) No read, update, or delete access to user documents.
+     * @principle Enforces user-ownership and prevents unauthorized data access.
+     */
+    match /users/{userId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      allow get, list: if false;
+      allow create: if isOwner(userId);
+      allow update, delete: if false;
+    }
+
+    /**
+     * @description Manages access to photos. Owners can create, read, update, and delete their own photos.
+     * @path /users/{userId}/photos/{photoId}
+     * @allow (create) User with ID matching the path can create a photo.
+     * @allow (get, list) User with ID matching the path can read/list their own photos.
+     * @allow (update, delete) User with ID matching the path can update/delete their own photos.
+     * @deny (create, get, list, update, delete) Other users cannot access these photos.
+     * @principle Enforces ownership-based access control for photos.
+     */
+    match /users/{userId}/photos/{photoId} {
+        function isOwner(userId) {
+            return request.auth.uid == userId;
+        }
+
+        function isExistingOwner(userId) {
+            return isOwner(userId) && resource != null;
+        }
+
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId);
+        allow update: if isExistingOwner(userId);
+        allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Manages access to comments on photos. Owners of the photos can manage comments.
+     * @path /users/{userId}/photos/{photoId}/comments/{commentId}
+     * @allow (create) User can create a comment on their own photo.
+     * @allow (get, list) User can list/get comments on their own photo.
+     * @allow (update, delete) User can update/delete comments on their own photo.
+     * @deny (create, get, list, update, delete) Other users cannot access these comments.
+     * @principle Enforces ownership-based access control for comments, inherited from the photo.
+     */
+    match /users/{userId}/photos/{photoId}/comments/{commentId} {
+      function isOwner(userId) {
+          return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+      }
+
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId);
+        allow update: if isExistingOwner(userId);
+        allow delete: if isExistingOwner(userId);
+    }
+  }
+}

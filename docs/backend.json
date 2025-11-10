@@ -1,0 +1,179 @@
+{
+  "entities": {
+    "Photo": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Photo",
+      "type": "object",
+      "description": "Represents an uploaded image with its associated details.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Photo entity."
+        },
+        "url": {
+          "type": "string",
+          "description": "URL of the uploaded image.",
+          "format": "uri"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the image provided by the uploader."
+        },
+        "uploaderId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Photo).  ID of the user who uploaded the image."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the photo was uploaded.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "uploaderId",
+        "createdAt"
+      ]
+    },
+    "Comment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Comment",
+      "type": "object",
+      "description": "Represents a comment made on a photo.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Comment entity."
+        },
+        "photoId": {
+          "type": "string",
+          "description": "Reference to Photo. (Relationship: Photo 1:N Comment). ID of the photo this comment belongs to."
+        },
+        "uploaderId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Comment). ID of the user who posted the comment."
+        },
+        "text": {
+          "type": "string",
+          "description": "Text content of the comment."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the comment was posted.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "photoId",
+        "uploaderId",
+        "text",
+        "createdAt"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        },
+        "username": {
+          "type": "string",
+          "description": "The unique username of the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the user account was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "username",
+        "createdAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. User ID is used as the document ID.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/photos/{photoId}",
+        "definition": {
+          "entityName": "Photo",
+          "schema": {
+            "$ref": "#/backend/entities/Photo"
+          },
+          "description": "Stores photos uploaded by users. The 'uploaderId' field is redundant since the photos are stored in a user-specific path, but including it may simplify queries. Includes denormalized 'uploaderId' and parent UserId for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "photoId",
+              "description": "The unique identifier for the photo."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/photos/{photoId}/comments/{commentId}",
+        "definition": {
+          "entityName": "Comment",
+          "schema": {
+            "$ref": "#/backend/entities/Comment"
+          },
+          "description": "Stores comments for each photo. The 'photoId' and 'uploaderId' fields are present in each comment document. Includes denormalized 'photoId' and 'uploaderId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "photoId",
+              "description": "The unique identifier for the photo."
+            },
+            {
+              "name": "commentId",
+              "description": "The unique identifier for the comment."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to securely manage photos and comments, enabling both user-specific and admin-controlled access. It leverages path-based ownership for photos and subcollections for comments to ensure clear authorization boundaries.\n\n*   **Authorization Independence (Denormalization):** The structure avoids `get()` calls in security rules by using path-based ownership for `photos`.  Comments are stored as a subcollection and inherit implicit read access based on the parent `photo`. This means that to read a `comment`, you must have access to the `photo`.\n*   **Structural Segregation:**  Photos are stored under `/users/{userId}/photos/{photoId}`, ensuring all documents within a collection share the same ownership-based security requirements. This segregation simplifies security rules.\n*   **Access Modeling:** Path-based ownership (`/users/{userId}/photos/{photoId}`) clearly defines photo ownership, simplifying rules related to creation, update, and deletion.\n*   **QAPs Support:**\n    *   **Secure List Operations:** List operations on `/users/{userId}/photos` are secured by verifying `request.auth.uid == userId`, ensuring users can only list photos they own.  Listing comments requires access to the photo, thus implicitly securing the comments.\n*   **Admin Role:**  The structure supports an admin role. The admin's ability to delete any photo is enforced in the application code (Supabase RLS) based on their role. This admin role is checked server side and only used to allow the ability to delete documents from any uploader.\n\n**Additional Notes:**\n\n*   Timestamps (`createdAt`) are included in both `Photo` and `Comment` entities to enable chronological ordering and efficient querying.\n*   This design avoids complex authorization logic in rules, making the system more maintainable and less prone to security vulnerabilities."
+  }
+}
