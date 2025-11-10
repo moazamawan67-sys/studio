@@ -54,7 +54,7 @@ export default function LoginPage() {
           email,
           photoURL: userCredential.user.photoURL,
           createdAt: serverTimestamp(),
-        });
+        }, { merge: true });
 
       } else {
         userCredential = await signInWithEmailAndPassword(auth, email, password);
