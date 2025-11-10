@@ -22,6 +22,10 @@ export async function uploadPhotoAction(formData: FormData) {
   }
 
   const user: User = JSON.parse(userPayload);
+
+  if (!user || !user.uid) {
+      return { success: false, message: 'Authentication error. Please log in again.' };
+  }
   
   let tags: string[] = [];
   try {
@@ -35,7 +39,7 @@ export async function uploadPhotoAction(formData: FormData) {
   await addDoc(collection(firestore, 'photos'), {
     description,
     url: fileDataUrl,
-    uploaderId: user.uid,
+    uploaderId: user.uid, // Ensure uploaderId is set correctly
     tags,
     createdAt: serverTimestamp()
   });
