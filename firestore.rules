@@ -7,22 +7,16 @@
  *
  * @dataStructure
  *   /users/{userId}: Stores user profile data.  Only the user themselves can read or write their profile.
- *   /users/{userId}/photos/{photoId}: Stores photos uploaded by a specific user.  Each photo
- *                                     document includes an `uploaderId` field that must match the
- *                                     `userId` in the path.
- *   /users/{userId}/photos/{photoId}/comments/{commentId}: Stores comments on a specific photo.
- *                                                           Each comment includes an `uploaderId` field
- *                                                           that must match the user who created the comment.
- *   /roles_admin/{userId}: Indicates that the user has admin privileges.  The existence of this
- *                           document grants the user the ability to bypass ownership checks.
+ *   /photos/{photoId}: Stores photos uploaded by any user. Each photo includes a `uploaderId`.
+ *   /photos/{photoId}/comments/{commentId}: Stores comments on a specific photo.
+ *   /roles_admin/{userId}: Indicates that the user has admin privileges.
  *
  * @keySecurityDecisions
  *   - Users can only create, update, or delete their own photos and comments.
- *   - Admin users, identified by documents in `/roles_admin/{userId}`, can bypass ownership checks.
- *   - Listing of photos and comments is restricted to the owner or an admin.
- *   - User profiles are private and only accessible to the user themselves.
- *   - Data consistency is enforced by validating the `uploaderId` field against the path.
- *   - Write operations always check for document existence (preventing unintended deletes/updates).
+ *   - Admin users can bypass ownership checks.
+ *   - Any authenticated user can read all photos and comments.
+ *   - User profiles are private.
+ *   - Data consistency is enforced by validating the `uploaderId` field.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -54,7 +48,7 @@ service cloud.firestore {
     function isExistingOwner(userId) {
         return isOwner(userId) && resource != null;
     }
-
+    
     /**
      * @description Checks if the user has admin privileges by verifying the existence of a document in /roles_admin/{userId}.
      * @return {boolean} True if the user is an admin, false otherwise.
@@ -66,70 +60,47 @@ service cloud.firestore {
     /**
      * @description Rules for user profiles.
      * @path /users/{userId}
-     * @allow (get, create, update, delete) - User with ID 'user123' can (get, create, update, delete) their own profile.
-     *   Request: auth.uid = 'user123'
-     * @deny (get, create, update, delete) - User with ID 'user456' cannot (get, create, update, delete) the profile of user 'user123'.
-     *   Request: auth.uid = 'user456'
-     * @principle Enforces document ownership and authenticated access for user profiles.
      */
     match /users/{userId} {
       allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow create: if isOwner(userId) && request.resource.data.uid == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Rules for photos uploaded by users.
-     * @path /users/{userId}/photos/{photoId}
-     * @allow (create, update, delete) - User with ID 'user123' can (create, update, delete) their own photo with uploaderId matching.
-     *   Request: auth.uid = 'user123', request.resource.data.uploaderId = 'user123'
-     * @allow (get, list) - Any authenticated user can get and list the photos.
-     * @deny (create, update, delete) - User with ID 'user456' cannot (create, update, delete) a photo for user 'user123'.
-     *   Request: auth.uid = 'user456', resource.data.uploaderId = 'user123'
-     * @principle Enforces document ownership and admin override for photo management.
+     * @description Rules for photos collection.
+     * @path /photos/{photoId}
      */
-    match /users/{userId}/photos/{photoId} {
-      allow get: if true;
-      allow list: if isOwner(userId) || isAdmin();
-      allow create: if isOwner(userId) && request.resource.data.uploaderId == userId;
-      allow update: if isExistingOwner(userId) && (request.resource.data.uploaderId == resource.data.uploaderId || isAdmin());
-      allow delete: if isExistingOwner(userId) || isAdmin();
+    match /photos/{photoId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isOwner(request.resource.data.uploaderId);
+      allow update: if isOwner(resource.data.uploaderId) || isAdmin();
+      allow delete: if isOwner(resource.data.uploaderId) || isAdmin();
     }
 
     /**
      * @description Rules for comments on photos.
-     * @path /users/{userId}/photos/{photoId}/comments/{commentId}
-     * @allow (create, update, delete) - User with ID 'user123' can (create, update, delete) their own comment with uploaderId matching.
-     *   Request: auth.uid = 'user123', request.resource.data.uploaderId = 'user123'
-     * @allow (get, list) - Any authenticated user can (get, list) the comments.
-     * @deny (create, update, delete) - User with ID 'user456' cannot (create, update, delete) a comment on user 'user123's photo.
-     *   Request: auth.uid = 'user456', resource.data.uploaderId = 'user123'
-     * @principle Enforces document ownership and admin override for comment management.
+     * @path /photos/{photoId}/comments/{commentId}
      */
-    match /users/{userId}/photos/{photoId}/comments/{commentId} {
-      allow get: if true;
-      allow list: if true;
-      allow create: if isSignedIn() && request.resource.data.uploaderId == request.auth.uid;
-      allow update: if isSignedIn() && (request.resource.data.uploaderId == resource.data.uploaderId || isAdmin()) && resource != null;
-      allow delete: if isOwner(request.auth.uid) && resource != null || isAdmin();
+    match /photos/{photoId}/comments/{commentId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isOwner(request.resource.data.uploaderId);
+      allow update: if isOwner(resource.data.uploaderId) || isAdmin();
+      allow delete: if isOwner(resource.data.uploaderId) || isAdmin();
     }
 
-        /**
-         * @description Rules for determining admin privileges.
-         * @path /roles_admin/{userId}
-         * @allow create - A user can grant themselves admin privileges if they don't already have it (e.g., during initial setup).
-         *   Request: auth.uid = 'user123', userId = 'user123'
-         * @allow get - Any authenticated user can check if they are an admin.
-         *   Request: auth.uid = 'user123'
-         * @deny update, delete - Only Firebase Admin SDK can change or remove admin roles.
-         *   Request: auth.uid = 'user123'
-         */
+    /**
+     * @description Rules for determining admin privileges.
+     * @path /roles_admin/{userId}
+     */
     match /roles_admin/{userId} {
         allow get: if isSignedIn();
         allow list: if false;
-        allow create: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isOwner(userId);
         allow update: if false;
         allow delete: if false;
     }
