@@ -95,8 +95,13 @@ export function useCollection<T = any>(
           operation: 'list',
           path,
         })
-
-        setError(contextualError)
+        
+        // This was the bug. We should NOT set the generic error here,
+        // because it will cause the UI to render the generic error before
+        // the FirebaseErrorListener has a chance to throw the contextual one.
+        // By removing this line, we allow the listener to be the sole handler.
+        // setError(contextualError);
+        
         setData(null)
         setIsLoading(false)
 
