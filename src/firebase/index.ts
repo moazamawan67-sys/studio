@@ -1,16 +1,26 @@
 'use client';
 
-import { initializeFirebase as initializeFirebaseServer } from './server-init';
-import type { FirebaseApp } from 'firebase/app';
+import { initializeApp as initializeFirebaseApp, getApp, getApps, type FirebaseApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+import { firebaseConfig } from './config';
 
 // This function is safe to call on the client. It will either get the existing
 // app or initialize a new one.
-export function initializeFirebase(): ReturnType<typeof initializeFirebaseServer> {
-    return initializeFirebaseServer();
+export function initializeFirebase() {
+    if (!getApps().length) {
+        const firebaseApp = initializeFirebaseApp(firebaseConfig);
+        return getSdks(firebaseApp);
+    }
+    return getSdks(getApp());
 }
 
 export function getSdks(firebaseApp: FirebaseApp) {
-  return initializeFirebaseServer().firestore.client.getSdks(firebaseApp);
+  return {
+    firebaseApp,
+    auth: getAuth(firebaseApp),
+    firestore: getFirestore(firebaseApp)
+  };
 }
 
 export * from './provider';

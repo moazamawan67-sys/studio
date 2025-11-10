@@ -1,70 +1,35 @@
+'use client';
+
 import PhotoGrid from '@/components/gallery/photo-grid';
 import { Images } from 'lucide-react';
-import type { Comment, PhotoWithComments } from '@/lib/types';
-import { collection, getDocs, orderBy, query, FirestoreError } from 'firebase/firestore';
-import { initializeFirebase } from '@/firebase/server-init';
-import { FirestorePermissionError } from '@/firebase/errors';
+import type { PhotoWithComments } from '@/lib/types';
+import { collection, query, orderBy } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import Loading from '@/app/loading';
 
 
-async function getPhotos(): Promise<PhotoWithComments[]> {
-    const { firestore } = initializeFirebase();
-    
-    const photosCollection = collection(firestore, 'photos');
-    const photosQuery = query(photosCollection, orderBy('createdAt', 'desc'));
-    
-    try {
-        const photoSnap = await getDocs(photosQuery);
-        
-        const photos: PhotoWithComments[] = [];
-        for (const photoDoc of photoSnap.docs) {
-            const photoData = photoDoc.data() as any;
-            const photo: PhotoWithComments = {
-                id: photoDoc.id,
-                url: photoData.url,
-                description: photoData.description,
-                uploaderId: photoData.uploaderId,
-                tags: photoData.tags || [],
-                 // Convert Firestore Timestamp to ISO string if it exists
-                createdAt: photoData.createdAt?.toDate().toISOString() || new Date().toISOString(),
-                comments: []
-            };
-    
-            const commentsCollection = collection(firestore, 'photos', photo.id, 'comments');
-            const commentsQuery = query(commentsCollection, orderBy('createdAt', 'asc'));
-            const commentSnap = await getDocs(commentsQuery);
-            
-            photo.comments = commentSnap.docs.map(doc => {
-                const commentData = doc.data() as any;
-                return {
-                    id: doc.id,
-                    photoId: commentData.photoId,
-                    uploaderId: commentData.uploaderId,
-                    text: commentData.text,
-                    createdAt: commentData.createdAt?.toDate().toISOString() || new Date().toISOString()
-                } as Comment;
-            });
-            photos.push(photo);
-        }
-        return photos;
-    } catch (error) {
-        if (error instanceof FirestoreError && error.code === 'permission-denied') {
-            // On the server, we throw the contextual error directly.
-            // Next.js will catch this and display it on the error overlay.
-            const permissionError = new FirestorePermissionError({
-                path: photosCollection.path,
-                operation: 'list',
-            });
-            throw permissionError;
-        }
-        // Re-throw other errors
-        throw error;
-    }
-}
+// This is now a Client Component
+export default function Photos() {
+  const firestore = useFirestore();
+  
+  // Memoize the query to prevent re-renders
+  const photosQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'photos'), orderBy('createdAt', 'desc'));
+  }, [firestore]);
 
+  const { data: photos, isLoading, error } = useCollection<PhotoWithComments>(photosQuery);
 
-// This is a Server Component
-export default async function Photos() {
-  const photos = await getPhotos();
+  // The useCollection hook handles permission errors and emits them globally.
+  // We just need to handle the loading and final states here.
+
+  if (isLoading) {
+    return <Loading />;
+  }
+  
+  // Note: The permission error will be caught by the FirebaseErrorListener,
+  // so we don't need to render a specific error message here for that case.
+  // The error overlay will appear.
 
   return (
      <section className="fade-in">
@@ -73,7 +38,7 @@ export default async function Photos() {
             <Images className="ml-3" />
             سب کی شیئر کردہ تصاویر
           </h2>
-          <PhotoGrid photos={photos} />
+          <PhotoGrid photos={photos || []} />
         </div>
       </section>
   );

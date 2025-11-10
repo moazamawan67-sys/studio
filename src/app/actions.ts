@@ -1,14 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, deleteDoc, doc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase/server-init'; // Use server-init
 import { generateImageTags } from '@/ai/flows/generate-image-tags';
 import type { Photo, User, Comment } from '@/lib/types';
-import { headers } from 'next/headers';
+
 
 async function getFirestoreInstance() {
-  // This is no longer a workaround. This correctly initializes on the server.
   const { firestore } = initializeFirebase();
   return firestore;
 }
@@ -32,16 +31,12 @@ export async function uploadPhotoAction(formData: FormData) {
     console.error("AI tag generation failed:", e);
   }
 
-  const newPhotoData: Omit<Photo, 'id' | 'createdAt'> = {
-    url: fileDataUrl,
-    description,
-    uploaderId: user.uid,
-    tags,
-  };
-
   const firestore = await getFirestoreInstance();
   await addDoc(collection(firestore, 'photos'), {
-    ...newPhotoData,
+    description,
+    url: fileDataUrl,
+    uploaderId: user.uid,
+    tags,
     createdAt: serverTimestamp()
   });
 
@@ -85,4 +80,20 @@ export async function deleteCommentAction(commentId: string, photoId: string) {
   await deleteDoc(doc(firestore, 'photos', photoId, 'comments', commentId));
   revalidatePath('/');
   return { success: true, message: 'کمنٹ ڈیلیٹ کر دیا گیا۔' };
+}
+
+// New action to get user display name from server
+export async function getUserDisplayName(uid: string): Promise<string> {
+    if (!uid) return 'صارف';
+    try {
+        const firestore = await getFirestoreInstance();
+        const userDoc = await getDoc(doc(firestore, 'users', uid));
+        if (userDoc.exists()) {
+            return userDoc.data().displayName || 'صارف';
+        }
+        return 'صارف';
+    } catch (error) {
+        console.error("Error fetching user display name:", error);
+        return 'صارف';
+    }
 }

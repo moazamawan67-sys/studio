@@ -1,21 +1,44 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
-import type { Comment } from '@/lib/types';
+import React, { useRef, useState, useEffect } from 'react';
+import type { Comment, User } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Send, Trash2 } from 'lucide-react';
-import { addCommentAction, deleteCommentAction } from '@/app/actions';
+import { addCommentAction, deleteCommentAction, getUserDisplayName } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '../ui/badge';
 import LoadingSpinner from '../ui/loading-spinner';
 import { useUser } from '@/firebase';
 
-export default function CommentSection({ photoId, comments }: { photoId: string; comments: Comment[] }) {
+type CommentWithAuthor = Comment & { authorName?: string };
+
+export default function CommentSection({ photoId, comments: initialComments }: { photoId: string; comments: Comment[] }) {
   const { user } = useUser();
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [comments, setComments] = useState<CommentWithAuthor[]>(initialComments);
+
+  useEffect(() => {
+    const fetchAuthors = async () => {
+      const commentsWithAuthors = await Promise.all(
+        initialComments.map(async (comment) => {
+          if (comment.uploaderId === user?.uid) {
+            return { ...comment, authorName: 'آپ' };
+          }
+          const authorName = await getUserDisplayName(comment.uploaderId);
+          return { ...comment, authorName };
+        })
+      );
+      setComments(commentsWithAuthors);
+    };
+
+    if (user) {
+        fetchAuthors();
+    }
+  }, [initialComments, user]);
+
 
   if (!user) return null;
   
@@ -23,6 +46,19 @@ export default function CommentSection({ photoId, comments }: { photoId: string;
     event.preventDefault();
     setIsSubmitting(true);
     const formData = new FormData(event.currentTarget);
+    const text = formData.get('text') as string;
+    
+    // Optimistic update
+    const newComment: CommentWithAuthor = {
+      id: Date.now().toString(), // Temporary ID
+      photoId,
+      text,
+      uploaderId: user.uid,
+      createdAt: new Date().toISOString(),
+      authorName: 'آپ'
+    };
+    setComments(prev => [...prev, newComment]);
+
     formData.append('user', JSON.stringify(user));
 
     const result = await addCommentAction(formData);
@@ -32,24 +68,30 @@ export default function CommentSection({ photoId, comments }: { photoId: string;
       formRef.current?.reset();
     } else {
       toast({ description: result.message, variant: 'destructive' });
+      // Revert optimistic update
+      setComments(prev => prev.filter(c => c.id !== newComment.id));
     }
     setIsSubmitting(false);
   }
 
   const handleCommentDelete = async (commentId: string) => {
-    // In a real app, you would have more robust role management.
-    // For now, we assume only comment owner can delete.
     const commentToDelete = comments.find(c => c.id === commentId);
     if (commentToDelete?.uploaderId !== user.uid) {
         toast({ description: "آپ صرف اپنے کمنٹ ڈیلیٹ کر سکتے ہیں۔", variant: "destructive" });
         return;
     }
     
-    const result = await deleteCommentAction(commentId);
+    const originalComments = comments;
+    // Optimistic update
+    setComments(prev => prev.filter(c => c.id !== commentId));
+
+    const result = await deleteCommentAction(commentId, photoId);
      if (result.success) {
       toast({ description: result.message });
     } else {
       toast({ description: result.message, variant: 'destructive' });
+      // Revert
+      setComments(originalComments);
     }
   }
 
@@ -70,11 +112,9 @@ export default function CommentSection({ photoId, comments }: { photoId: string;
                         </Button>
                     )}
                 </div>
-                {comment.uploaderId === user.uid ? (
-                    <Badge variant="default" className="text-xs">آپ</Badge>
-                ) : (
-                    <Badge variant="secondary" className="text-xs">صارف</Badge>
-                )}
+                <Badge variant={comment.uploaderId === user.uid ? "default" : "secondary"} className="text-xs">
+                    {comment.authorName || 'صارف'}
+                </Badge>
             </div>
             <p className="text-foreground/90 text-sm">{comment.text}</p>
           </div>

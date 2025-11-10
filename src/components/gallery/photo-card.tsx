@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Clock, MessageSquare, Trash2, User as UserIcon } from 'lucide-react';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import CommentSection from './comment-section';
 import type { PhotoWithComments } from '@/lib/types';
-import { deletePhotoAction } from '@/app/actions';
+import { deletePhotoAction, getUserDisplayName } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -20,18 +20,45 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useUser } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, orderBy, query, type Comment as CommentType } from 'firebase/firestore';
 
-export default function PhotoCard({ photo }: { photo: PhotoWithComments }) {
+
+export default function PhotoCard({ photo: initialPhoto }: { photo: PhotoWithComments }) {
   const { user } = useUser();
+  const firestore = useFirestore();
   const { toast } = useToast();
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
+  const [uploaderName, setUploaderName] = useState('صارف');
+  
+  const commentsQuery = useMemoFirebase(() => {
+      if(!firestore) return null;
+      return query(collection(firestore, 'photos', initialPhoto.id, 'comments'), orderBy('createdAt', 'asc'));
+  }, [firestore, initialPhoto.id]);
+
+  const { data: comments, isLoading: areCommentsLoading } = useCollection<CommentType>(commentsQuery);
+
+  const photo = { ...initialPhoto, comments: comments || [] };
+
+  useEffect(() => {
+    const fetchUploaderName = async () => {
+      if (user && photo.uploaderId === user.uid) {
+        setUploaderName('آپ');
+      } else {
+        const name = await getUserDisplayName(photo.uploaderId);
+        setUploaderName(name);
+      }
+    };
+    fetchUploaderName();
+  }, [photo.uploaderId, user]);
+
 
   if (!user) return null;
 
   const isOwner = photo.uploaderId === user.uid;
-  const canDelete = isOwner; // Simplified for now, admin role can be added later
+  const canDelete = isOwner; 
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -66,7 +93,7 @@ export default function PhotoCard({ photo }: { photo: PhotoWithComments }) {
           <div className="flex justify-between items-center text-sm text-muted-foreground mb-4">
             <div className="flex items-center gap-1">
               <UserIcon className="h-4 w-4" />
-              {isOwner ? <Badge variant="secondary" className="text-xs">آپ</Badge> : <span className="text-xs">صارف</span>}
+              <Badge variant={isOwner ? "default" : "secondary"} className="text-xs">{uploaderName}</Badge>
             </div>
             <div className="flex items-center gap-1">
               <Clock className="h-4 w-4" />
@@ -95,7 +122,7 @@ export default function PhotoCard({ photo }: { photo: PhotoWithComments }) {
             )}
              <div className="text-muted-foreground text-sm flex items-center gap-2">
               <MessageSquare className="h-4 w-4" />
-              <span>{photo.comments.length} کمنٹ</span>
+              <span>{areCommentsLoading ? '...' : photo.comments.length} کمنٹ</span>
             </div>
           </div>
         </CardContent>
