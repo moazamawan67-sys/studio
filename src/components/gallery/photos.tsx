@@ -67,5 +67,5 @@ export default async function Photos() {
           <PhotoGrid photos={photos} />
         </div>
       </section>
-  )
+  );
 }
