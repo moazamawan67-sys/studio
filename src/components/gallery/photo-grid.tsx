@@ -3,15 +3,8 @@
 import type { PhotoWithComments } from '@/lib/types';
 import { Images } from 'lucide-react';
 import PhotoCard from './photo-card';
-import { useAuth } from '@/context/auth-context';
 
 export default function PhotoGrid({ photos }: { photos: PhotoWithComments[] }) {
-  const { user } = useAuth();
-
-  if (!user) {
-    return null;
-  }
-
   if (photos.length === 0) {
     return (
       <div className="text-center py-12 bg-card/80 rounded-2xl shadow-lg fade-in">

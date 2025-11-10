@@ -1,17 +1,6 @@
 import PhotoGrid from '@/components/gallery/photo-grid';
 import { getPhotosWithComments } from '@/lib/data';
-import { Suspense } from 'react';
-import LoadingSpinner from '../ui/loading-spinner';
 import { Images } from 'lucide-react';
-
-function GridFallback() {
-  return (
-    <div className="text-center py-12">
-      <LoadingSpinner className="mx-auto mb-4" />
-      <p className="text-white text-lg">تصاویر لوڈ ہو رہی ہیں...</p>
-    </div>
-  );
-}
 
 // This is now a true Server Component
 export default async function Photos() {
@@ -24,9 +13,7 @@ export default async function Photos() {
             <Images className="ml-3" />
             سب کی شیئر کردہ تصاویر
           </h2>
-          <Suspense fallback={<GridFallback />}>
-            <PhotoGrid photos={photos} />
-          </Suspense>
+          <PhotoGrid photos={photos} />
         </div>
       </section>
   )
