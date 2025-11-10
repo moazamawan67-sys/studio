@@ -5,7 +5,7 @@ import type { Comment, User } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Send, Trash2 } from 'lucide-react';
-import { addCommentAction, deleteCommentAction, getUserDisplayName } from '@/app/actions';
+import { addComment, deleteComment, getUserDisplayName } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '../ui/badge';
 import LoadingSpinner from '../ui/loading-spinner';
@@ -17,6 +17,7 @@ export default function CommentSection({ photoId, comments: initialComments }: {
   const { user } = useUser();
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
+  const [newCommentText, setNewCommentText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [comments, setComments] = useState<CommentWithAuthor[]>(initialComments);
 
@@ -44,34 +45,33 @@ export default function CommentSection({ photoId, comments: initialComments }: {
   
   const handleCommentSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setIsSubmitting(true);
-    const formData = new FormData(event.currentTarget);
-    const text = formData.get('text') as string;
+    if (!newCommentText.trim()) return;
     
-    // Optimistic update
-    const newComment: CommentWithAuthor = {
-      id: Date.now().toString(), // Temporary ID
+    setIsSubmitting(true);
+    
+    const tempId = Date.now().toString();
+    const newCommentOptimistic: CommentWithAuthor = {
+      id: tempId,
       photoId,
-      text,
+      text: newCommentText,
       uploaderId: user.uid,
       createdAt: new Date().toISOString(),
       authorName: 'آپ'
     };
-    setComments(prev => [...prev, newComment]);
+    setComments(prev => [...prev, newCommentOptimistic]);
 
-    formData.append('user', JSON.stringify(user));
-
-    const result = await addCommentAction(formData);
-
-    if (result.success) {
-      toast({ description: result.message });
-      formRef.current?.reset();
-    } else {
-      toast({ description: result.message, variant: 'destructive' });
-      // Revert optimistic update
-      setComments(prev => prev.filter(c => c.id !== newComment.id));
+    try {
+        await addComment(newCommentText, photoId, user);
+        toast({ description: 'کمنٹ شامل ہو گیا!' });
+        setNewCommentText('');
+        formRef.current?.reset();
+    } catch (error: any) {
+        toast({ description: error.message || 'کمنٹ شامل نہیں کیا جا سکا۔', variant: 'destructive' });
+        // Revert optimistic update
+        setComments(prev => prev.filter(c => c.id !== tempId));
+    } finally {
+        setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   }
 
   const handleCommentDelete = async (commentId: string) => {
@@ -82,22 +82,19 @@ export default function CommentSection({ photoId, comments: initialComments }: {
     }
     
     const originalComments = comments;
-    // Optimistic update
     setComments(prev => prev.filter(c => c.id !== commentId));
 
-    const result = await deleteCommentAction(commentId, photoId);
-     if (result.success) {
-      toast({ description: result.message });
-    } else {
-      toast({ description: result.message, variant: 'destructive' });
-      // Revert
-      setComments(originalComments);
+    try {
+        await deleteComment(commentId, photoId);
+        toast({ description: 'کمنٹ ڈیلیٹ کر دیا گیا۔' });
+    } catch (error: any) {
+        toast({ description: error.message || 'کمنٹ ڈیلیٹ نہیں ہو سکا۔', variant: 'destructive' });
+        setComments(originalComments);
     }
   }
 
   return (
     <div className="w-full p-4 border-t border-white/10">
-      {/* Comments List */}
       <div className="max-h-48 overflow-y-auto space-y-3 pr-2 mb-4">
         {comments.map((comment) => (
           <div key={comment.id} className="bg-black/20 p-3 rounded-lg relative text-right">
@@ -121,9 +118,7 @@ export default function CommentSection({ photoId, comments: initialComments }: {
         ))}
       </div>
 
-      {/* Comment Form */}
       <form ref={formRef} onSubmit={handleCommentSubmit} className="mt-4">
-        <input type="hidden" name="photoId" value={photoId} />
         <div className="flex items-center gap-2">
           <Button type="submit" size="icon" className="btn-primary shrink-0" disabled={isSubmitting}>
              {isSubmitting ? <LoadingSpinner className="h-4 w-4" /> : <Send className="h-4 w-4" />}
@@ -133,6 +128,8 @@ export default function CommentSection({ photoId, comments: initialComments }: {
             name="text"
             placeholder="اپنا کمنٹ لکھیں..."
             className="w-full p-2 h-auto rounded-lg bg-white/90 focus:outline-none focus:ring-2 focus:ring-primary text-right text-base text-black"
+            value={newCommentText}
+            onChange={(e) => setNewCommentText(e.target.value)}
             required
             disabled={isSubmitting}
           />

@@ -17,7 +17,7 @@ service cloud.firestore {
       // Individual photos can be read by anyone.
       allow get: if true;
 
-      // Photos can be created by an authenticated user.
+      // Photos can be created by an authenticated user, matching their UID.
       allow create: if request.auth.uid == request.resource.data.uploaderId;
       // Photos can be updated or deleted only by the uploader.
       allow update, delete: if request.auth.uid == resource.data.uploaderId;
@@ -25,7 +25,8 @@ service cloud.firestore {
       // Comments can be read by anyone, but only created, updated, or deleted by the owner.
       match /comments/{commentId} {
         allow read: if true;
-        allow create, update, delete: if request.auth.uid == request.resource.data.uploaderId;
+        allow create: if request.auth.uid == request.resource.data.uploaderId;
+        allow update, delete: if request.auth.uid == resource.data.uploaderId;
       }
     }
   }

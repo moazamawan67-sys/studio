@@ -7,7 +7,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Badge } from '@/components/ui/badge';
 import CommentSection from './comment-section';
 import type { PhotoWithComments } from '@/lib/types';
-import { deletePhotoAction, getUserDisplayName } from '@/app/actions';
+import { deletePhoto, getUserDisplayName } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -62,11 +62,11 @@ export default function PhotoCard({ photo: initialPhoto }: { photo: PhotoWithCom
 
   const handleDelete = async () => {
     setIsDeleting(true);
-    const result = await deletePhotoAction(photo.id);
-    if (result.success) {
-      toast({ title: "کامیابی", description: result.message });
-    } else {
-      toast({ title: "خرابی", description: result.message, variant: 'destructive' });
+    try {
+      await deletePhoto(photo.id);
+      toast({ title: "کامیابی", description: "تصویر کامیابی سے ڈیلیٹ ہو گئی!" });
+    } catch (error: any) {
+      toast({ title: "خرابی", description: error.message || "تصویر ڈیلیٹ نہیں ہو سکی۔", variant: 'destructive' });
     }
     setShowDeleteConfirm(false);
     setIsDeleting(false);

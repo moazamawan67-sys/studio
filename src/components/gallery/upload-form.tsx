@@ -4,7 +4,7 @@ import React, { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { uploadPhotoAction } from '@/app/actions';
+import { uploadPhoto } from '@/lib/data';
 import { CloudUpload, Image as ImageIcon, PenLine, Upload } from 'lucide-react';
 import type { User } from '@/lib/types';
 import LoadingSpinner from '../ui/loading-spinner';
@@ -12,6 +12,7 @@ import LoadingSpinner from '../ui/loading-spinner';
 export default function UploadForm({ user }: { user: User }) {
   const { toast } = useToast();
   const [fileDataUrl, setFileDataUrl] = useState<string | null>(null);
+  const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -35,30 +36,26 @@ export default function UploadForm({ user }: { user: User }) {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
 
-    if (!fileDataUrl || !formData.get('description')) {
+    if (!fileDataUrl || !description) {
       toast({ title: 'فارم مکمل نہیں', description: 'براہ کرم فائل منتخب کریں اور تفصیل شامل کریں۔', variant: 'destructive' });
       return;
     }
 
     setIsSubmitting(true);
     
-    formData.append('fileDataUrl', fileDataUrl);
-    formData.append('user', JSON.stringify(user));
-
-    const result = await uploadPhotoAction(formData);
-
-    if (result.success) {
-      toast({ title: 'کامیابی', description: result.message });
+    try {
+      await uploadPhoto(description, fileDataUrl, user);
+      toast({ title: 'کامیابی', description: 'تصویر کامیابی سے اپ لوڈ ہو گئی!' });
       formRef.current?.reset();
       setFileDataUrl(null);
+      setDescription('');
       if (fileInputRef.current) fileInputRef.current.value = "";
-    } else {
-      toast({ title: 'خرابی', description: result.message, variant: 'destructive' });
+    } catch (error: any) {
+      toast({ title: 'خرابی', description: error.message || 'تصویر اپ لوڈ نہیں ہو سکی۔', variant: 'destructive' });
+    } finally {
+      setIsSubmitting(false);
     }
-    
-    setIsSubmitting(false);
   };
 
   return (
@@ -98,6 +95,8 @@ export default function UploadForm({ user }: { user: User }) {
             name="description"
             placeholder="اپنی تصویر کے بارے میں کچھ لکھیں..."
             className="w-full p-4 h-auto rounded-lg bg-white/90 focus:outline-none focus:ring-2 focus:ring-white text-right text-base text-black"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
             required
             disabled={isSubmitting}
           />
