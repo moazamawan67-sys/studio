@@ -6,7 +6,7 @@ import Header from '@/components/gallery/header';
 import UploadForm from '@/components/gallery/upload-form';
 import { useAuth } from '@/context/auth-context';
 
-export default function MainAppShell({ children }: { user: User, children: React.ReactNode }) {
+export default function MainAppShell({ user, children }: { user: User, children: React.ReactNode }) {
   const { logout } = useAuth();
 
   return (

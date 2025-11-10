@@ -7,6 +7,9 @@ import LoadingSpinner from '@/components/ui/loading-spinner';
 import PhotoGrid from '@/components/gallery/photo-grid';
 import { Suspense } from 'react';
 import { Images } from 'lucide-react';
+import { getPhotosWithComments } from '@/lib/data';
+import type { PhotoWithComments, User } from '@/lib/types';
+
 
 function GridFallback() {
   return (
@@ -16,6 +19,13 @@ function GridFallback() {
     </div>
   );
 }
+
+// This is a new Server Component to fetch data
+async function Photos() {
+  const photos = await getPhotosWithComments();
+  return <PhotoGrid photos={photos} />;
+}
+
 
 export default function Home() {
   const { user, isAuthReady } = useAuth();
@@ -46,7 +56,7 @@ export default function Home() {
           </h2>
           <Suspense fallback={<GridFallback />}>
             {/* @ts-ignore: Async Server Component */}
-            <PhotoGrid user={user} />
+            <Photos />
           </Suspense>
         </div>
       </section>

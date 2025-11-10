@@ -1,10 +1,16 @@
-import { getPhotosWithComments } from '@/lib/data';
-import type { User } from '@/lib/types';
+'use client';
+
+import type { PhotoWithComments } from '@/lib/types';
 import { Images } from 'lucide-react';
 import PhotoCard from './photo-card';
+import { useAuth } from '@/context/auth-context';
 
-export default async function PhotoGrid({ user }: { user: User }) {
-  const photos = await getPhotosWithComments();
+export default function PhotoGrid({ photos }: { photos: PhotoWithComments[] }) {
+  const { user } = useAuth();
+
+  if (!user) {
+    return null;
+  }
 
   if (photos.length === 0) {
     return (
